@@ -10,7 +10,13 @@ export type ApiError = {
 type AuthErrorHandler = (status: 401 | 403) => void;
 let _authErrorHandler: AuthErrorHandler | null = null;
 
-/** Called once by <ApiAuthGuard> when it mounts inside <ToastProvider>. */
+/**
+ * Registers the single global auth-error handler used by API helpers.
+ *
+ * Calling this replaces any previously registered handler. The returned
+ * function unregisters this handler only if it is still the active slot,
+ * which lets <ApiAuthGuard> clean up safely when it unmounts.
+ */
 export function registerAuthErrorHandler(handler: AuthErrorHandler): () => void {
   _authErrorHandler = handler;
   return () => {
@@ -18,6 +24,14 @@ export function registerAuthErrorHandler(handler: AuthErrorHandler): () => void 
   };
 }
 
+/**
+ * Sends a JSON request to the configured StableRoute API base URL.
+ *
+ * Successful JSON responses are parsed as T. A 204 response, or an empty
+ * success body, resolves as undefined. Non-2xx responses throw an Error
+ * carrying status plus any ApiError fields returned by the backend; 401 and
+ * 403 responses also notify the registered auth-error handler.
+ */
 export async function apiFetch<T>(
   path: string,
   init: RequestInit = {}
@@ -48,10 +62,14 @@ export async function apiFetch<T>(
   return body as T;
 }
 
+/** Performs a GET request and parses the JSON response as T. */
 export const apiGet = <T>(path: string) => apiFetch<T>(path);
+/** Performs a POST request with a JSON-encoded body. */
 export const apiPost = <T>(path: string, body: unknown) =>
   apiFetch<T>(path, { method: "POST", body: JSON.stringify(body) });
+/** Performs a PATCH request with a JSON-encoded body. */
 export const apiPatch = <T>(path: string, body: unknown) =>
   apiFetch<T>(path, { method: "PATCH", body: JSON.stringify(body) });
+/** Performs a DELETE request and expects no response body. */
 export const apiDelete = (path: string) =>
   apiFetch<void>(path, { method: "DELETE" });
